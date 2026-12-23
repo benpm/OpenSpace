@@ -103,6 +103,24 @@ private:
     Geodetic2 _halfSize;
 };
 
+/**
+ * Returns the transformation from the texture coordinates of a tile to those of an image
+ * in an equirectangular projection that exactly covers the \p extent. The coordinate
+ * (0, 0) is the southwest corner in both cases. Everything outside of the \p extent is
+ * mapped to texture coordinates outside of [0, 1].
+ *
+ * The \p extent can cross the antimeridian, in which case the tile is placed at the
+ * longitude that is closest to the center of the \p extent.
+ *
+ * \param extent The area that is covered by the image
+ * \param tileIndex The tile for which to calculate the transformation
+ * \return The transformation from tile to image texture coordinates
+ *
+ * \pre The size of the \p extent must be positive in both directions
+ */
+TileUvTransform uvTransformForExtent(const GeodeticPatch& extent,
+    const TileIndex& tileIndex);
+
 } // namespace openspace
 
 #endif // __OPENSPACE_MODULE_GLOBEBROWSING___GEODETICPATCH___H__
