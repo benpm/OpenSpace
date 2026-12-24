@@ -25,6 +25,7 @@
 #include <modules/video/include/videotileprovider.h>
 
 #include <openspace/documentation/documentation.h>
+#include <openspace/format.h>
 #include <openspace/logging/logmanager.h>
 #include <openspace/misc/dictionary.h>
 #include <openspace/misc/profiling.h>
@@ -34,7 +35,50 @@
 #include <optional>
 
 namespace {
+    using namespace openspace;
+
     constexpr std::string_view _loggerCat = "VideoTileProvider";
+
+    constexpr DVec4PropertyInfo ExtentInfo = {
+        .identifier = "Extent",
+        .name = "Extent",
+        .description = "The area of the globe that is covered by the video, given as the "
+            "west, south, east, and north edges in degrees. The video has to be in an "
+            "equirectangular projection. Everything outside of this area is transparent. "
+            "For an area that crosses the antimeridian, use an east value that is larger "
+            "than 180.",
+        .visibility = Visibility::AdvancedUser,
+        .defaults = {
+            .value = glm::dvec4(-180.0, -90.0, 180.0, 90.0),
+            .minMax = {
+                glm::dvec4(-360.0, -90.0, -360.0, -90.0),
+                glm::dvec4(360.0, 90.0, 360.0, 90.0)
+            }
+        }
+    };
+
+    // Returns the patch for the `extent`, which contains the west, south, east, and north
+    // edges in degrees, or `std::nullopt` if these do not describe a valid area
+    std::optional<GeodeticPatch> patchFromExtent(const glm::dvec4& extent) {
+        const double west = extent.x;
+        const double south = extent.y;
+        const double east = extent.z;
+        const double north = extent.w;
+
+        const bool isLonValid =
+            west >= -360.0 && east <= 360.0 && west < east && east - west <= 360.0;
+        const bool isLatValid = south >= -90.0 && north <= 90.0 && south < north;
+        if (!isLonValid || !isLatValid) {
+            return std::nullopt;
+        }
+
+        return GeodeticPatch(
+            glm::radians((south + north) / 2.0),
+            glm::radians((west + east) / 2.0),
+            glm::radians((north - south) / 2.0),
+            glm::radians((east - west) / 2.0)
+        );
+    }
 
     // Renders a video on the globe.
     //
@@ -43,9 +87,20 @@ namespace {
     // `PlaybackMode` RealTimeLoop). It is also possible to control whether the video
     // should loop or just be played once.
     //
+    // By default, the video covers the entire globe. If an `Extent` is specified, the
+    // video only covers that part of the globe and the layers below are visible outside
+    // of it.
+    //
     // Note that, unless playback is mapped to simulation time, the video must be started
     // manually via the user interface.
-    struct [[codegen::Dictionary(VideoTileProvider)]] Parameters {};
+    struct [[codegen::Dictionary(VideoTileProvider)]] Parameters {
+        // The area of the globe that is covered by the video, given as the west, south,
+        // east, and north edges in degrees. The video has to be in an equirectangular
+        // projection. For an area that crosses the antimeridian, use an east value that
+        // is larger than 180. If this value is not specified, the video covers the entire
+        // globe.
+        std::optional<glm::dvec4> extent [[codegen::Info(ExtentInfo)]];
+    };
 } // namespace
 #include "videotileprovider_codegen.cpp"
 
@@ -59,9 +114,40 @@ Documentation VideoTileProvider::Documentation() {
 }
 
 VideoTileProvider::VideoTileProvider(const Dictionary& dictionary)
-    : _videoPlayer(dictionary)
+    : _extent(ExtentInfo)
+    , _videoPlayer(dictionary)
 {
     ZoneScoped;
+
+    const Parameters p = codegen::bake<Parameters>(dictionary);
+
+    if (p.extent.has_value()) {
+        _extentPatch = patchFromExtent(*p.extent);
+        if (!_extentPatch.has_value()) {
+            throw RuntimeError(std::format(
+                "Invalid extent ({}, {}, {}, {}) for video tile layer. The values must "
+                "be west, south, east, and north in degrees, with west < east and "
+                "south < north",
+                p.extent->x, p.extent->y, p.extent->z, p.extent->w
+            ));
+        }
+
+        _extent = *p.extent;
+        _extent.onChange([this]() {
+            const std::optional<GeodeticPatch> patch = patchFromExtent(_extent);
+            if (patch.has_value()) {
+                _extentPatch = patch;
+            }
+            else {
+                // Invalid values are expected while the edges are changed one at a time
+                LWARNING("Ignoring extent; west < east and south < north required");
+            }
+        });
+        addProperty(_extent);
+
+        _videoPlayer.setTransparentBorder(true);
+    }
+
     addPropertySubOwner(_videoPlayer);
 }
 
@@ -121,6 +207,11 @@ ChunkTile VideoTileProvider::chunkTile(TileIndex tileIndex, int parents, int max
     constexpr auto ascendToParent = [](TileIndex& ti, TileUvTransform&) {
         ti.level--;
     };
+
+    if (_extentPatch.has_value()) {
+        TileUvTransform uvTransform = uvTransformForExtent(*_extentPatch, tileIndex);
+        return traverseTree(tileIndex, parents, maxParents, ascendToParent, uvTransform);
+    }
 
     const glm::vec2 nTiles = {
         std::pow(2, tileIndex.level),

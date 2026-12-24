@@ -254,4 +254,30 @@ Geodetic2 GeodeticPatch::closestPoint(const Geodetic2& p) const {
     return Geodetic2 { .lat = clampedLat, .lon = clampedLon };
 }
 
+TileUvTransform uvTransformForExtent(const GeodeticPatch& extent,
+                                     const TileIndex& tileIndex)
+{
+    const Geodetic2 extentSize = extent.size();
+    assert_msg(
+        extentSize.lat > 0.0 && extentSize.lon > 0.0,
+        "Extent must have a positive size"
+    );
+
+    const GeodeticPatch tile = GeodeticPatch(tileIndex);
+    const Geodetic2 tileSize = tile.size();
+    const double tileLon = normalizedAngleAround(tile.center().lon, extent.center().lon);
+    const double tileMinLon = tileLon - tile.halfSize().lon;
+
+    return TileUvTransform {
+        .uvOffset = glm::vec2(
+            (tileMinLon - extent.minLon()) / extentSize.lon,
+            (tile.minLat() - extent.minLat()) / extentSize.lat
+        ),
+        .uvScale = glm::vec2(
+            tileSize.lon / extentSize.lon,
+            tileSize.lat / extentSize.lat
+        )
+    };
+}
+
 } // namespace openspace
