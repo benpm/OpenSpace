@@ -375,6 +375,42 @@ namespace {
             )
         );
     }
+
+    /**
+     * Returns whether the bands of a dataset with \p nBands bands have to be stored
+     * separately in an MRF cache that uses the \p compression. MRF by default stores all
+     * bands of a block in a single image, but JPEG and PNG images can not contain more
+     * than four bands.
+     */
+    bool needsSeparateBands(std::string_view compression, int nBands) {
+        return nBands > 4 && (compression == "JPEG" || compression == "PNG");
+    }
+
+    /**
+     * Returns whether tiles can be read from the existing MRF cache \p mrf. This is not
+     * the case for caches that were created without separating the bands of a dataset for
+     * which `needsSeparateBands` is `true`. GDAL can not write any blocks into these and,
+     * depending on its version, reading from them either fails or returns empty blocks.
+     */
+    bool isUsableCache(const std::string& mrf) {
+        GDALDataset* cache = static_cast<GDALDataset*>(
+            GDALOpen(mrf.c_str(), GA_ReadOnly)
+        );
+        if (!cache) {
+            return false;
+        }
+        defer { GDALClose(cache); };
+
+        const char* compression = cache->GetMetadataItem(
+            "COMPRESSION",
+            "IMAGE_STRUCTURE"
+        );
+        const char* interleave = cache->GetMetadataItem("INTERLEAVE", "IMAGE_STRUCTURE");
+        const bool hasSeparateBands =
+            interleave && std::string_view(interleave) == "BAND";
+        return hasSeparateBands ||
+            !needsSeparateBands(compression ? compression : "", cache->GetRasterCount());
+    }
 } // namespace
 
 namespace openspace {
@@ -431,6 +467,22 @@ std::optional<std::string> RawTileDataReader::mrfCache() {
     const std::filesystem::path root = absPath(path);
     const std::string mrf = std::format("{}{}.mrf", root, datasetIdentifier);
 
+    if (std::filesystem::exists(mrf) && !isUsableCache(mrf)) {
+        LINFO(std::format(
+            "Recreating unusable cache for dataset '{}' at '{}'", _datasetFilePath, root
+        ));
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
+        if (ec) {
+            LWARNING(std::format(
+                "Failed to remove unusable cache at '{}', loading dataset '{}' without "
+                "caching. Error Code: '{}', message: {}",
+                root, _datasetFilePath, ec.value(), ec.message()
+            ));
+            return std::nullopt;
+        }
+    }
+
     if (!std::filesystem::exists(mrf)) {
         std::error_code ec;
         if (!std::filesystem::create_directories(root, ec)) {
@@ -483,6 +535,9 @@ std::optional<std::string> RawTileDataReader::mrfCache() {
                 "blocksize",
                 std::format("{}", _cacheProperties.blockSize).c_str()
             );
+            if (needsSeparateBands(_cacheProperties.compression, src->GetRasterCount())) {
+                createOpts = CSLSetNameValue(createOpts, "INTERLEAVE", "BAND");
+            }
 
             GDALDataset* dst = static_cast<GDALDataset*>(
                 driver->CreateCopy(mrf.c_str(), src, false, createOpts, nullptr, nullptr)
@@ -492,6 +547,9 @@ std::optional<std::string> RawTileDataReader::mrfCache() {
                     "Failed to create MRF Caching dataset dataset '{}'. GDAL error: {}",
                     mrf, CPLGetLastErrorMsg()
                 ));
+                // GDAL might leave an incomplete cache behind that must not be used when
+                // the dataset is loaded the next time
+                std::filesystem::remove_all(root, ec);
                 return std::nullopt;
             }
             GDALClose(dst);
