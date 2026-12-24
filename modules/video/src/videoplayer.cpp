@@ -43,6 +43,7 @@
 #include <render_gl.h>
 #include <cstdlib>
 #include <optional>
+#include <utility>
 
 namespace {
     using namespace openspace;
@@ -980,6 +981,10 @@ bool VideoPlayer::isInitialized() const {
     return _isInitialized;
 }
 
+void VideoPlayer::setTransparentBorder(bool enabled) {
+    _hasTransparentBorder = enabled;
+}
+
 void VideoPlayer::updateFrameDuration() {
     const double openspaceVideoLength = (_endJ200Time - _startJ200Time) / _videoDuration;
     _frameDuration = (1.0 / _fps) * openspaceVideoLength;
@@ -1027,6 +1032,12 @@ void VideoPlayer::createTexture(glm::ivec2 size) {
     // Update resolution of video
     _videoResolution = size;
 
+    opengl::Texture::SamplerInit sampler;
+    if (_hasTransparentBorder) {
+        sampler.wrapping = opengl::Texture::WrappingMode::ClampToBorder;
+        sampler.borderColor = glm::vec4(0.f);
+    }
+
     _frameTexture = std::make_unique<opengl::Texture>(
         opengl::Texture::FormatInit {
             .dimensions = glm::uvec3(size, 1),
@@ -1034,7 +1045,7 @@ void VideoPlayer::createTexture(glm::ivec2 size) {
             .format = opengl::Texture::Format::RGBA,
             .dataType = GL_UNSIGNED_BYTE
         },
-        opengl::Texture::SamplerInit {}
+        std::move(sampler)
     );
 
     // Bind texture to framebuffer

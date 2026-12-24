@@ -28,8 +28,11 @@
 #include <modules/globebrowsing/src/tileprovider/tileprovider.h>
 
 #include <modules/globebrowsing/src/basictypes.h>
+#include <modules/globebrowsing/src/geodeticpatch.h>
 #include <modules/globebrowsing/src/tileindex.h>
 #include <modules/video/include/videoplayer.h>
+#include <openspace/properties/vector/dvec4property.h>
+#include <optional>
 
 namespace openspace {
 
@@ -59,6 +62,11 @@ private:
     // Cache for rendering 1 frame
     std::map<TileIndex::TileHashKey, Tile> _tileCache;
     bool _tileIsReady = false;
+
+    /// The west, south, east, and north edges of the video in degrees
+    DVec4Property _extent;
+    /// The last valid value of `_extent`. If this is not set, the video covers the globe
+    std::optional<GeodeticPatch> _extentPatch;
 
     VideoPlayer _videoPlayer;
 };

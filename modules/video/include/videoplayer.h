@@ -72,6 +72,15 @@ public:
     const std::unique_ptr<opengl::Texture>& frameTexture() const;
     bool isInitialized() const;
 
+    /**
+     * If \p enabled is `true`, sampling the #frameTexture outside of the video returns a
+     * fully transparent color instead of repeating the video. This has to be called
+     * before #initialize.
+     *
+     * \param enabled Whether the area outside of the video should be transparent
+     */
+    void setTransparentBorder(bool enabled);
+
     void reload();
     void destroy();
     void update();
@@ -187,6 +196,8 @@ private:
     double _videoDuration = 0.0;
     /// Used for the fbos
     glm::ivec2 _videoResolution = glm::ivec2(2048, 1024);
+    /// If this is `true`, everything outside of the video is transparent
+    bool _hasTransparentBorder = false;
     /// Default is to loop
     PlaybackMode _playbackMode = PlaybackMode::RealTimeLoop;
 

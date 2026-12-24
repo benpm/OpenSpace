@@ -1,0 +1,40 @@
+-- Part of a Globe
+-- Adds a video as a layer that only covers a part of a globe, in this case an area over
+-- the North Atlantic on Earth. The video has to be in an equirectangular projection.
+
+local earthAsset = asset.require("scene/solarsystem/planets/earth/globe")
+
+-- The video file is here downloaded from a URL. This code returns the path to a folder
+-- where the file is stored after download
+local data = asset.resource({
+  Name = "Example Video",
+  Type = "UrlSynchronization",
+  Identifier = "example_video",
+  Url = "https://liu-se.cdn.openspaceproject.com/files/examples/video/chlorophyll_model_2048.mp4"
+})
+
+-- For a local file, use "asset.resource("path/to/local/video.mp4")" here instead
+local video = data .. "chlorophyll_model_2048.mp4"
+
+local Layer = {
+  Name = "VideoLayer Example Extent",
+  Type = "VideoTileProvider",
+  Identifier = "VideoLayer_Example_Extent",
+  Enabled = true,
+  Video = video,
+  -- The west, south, east, and north edges of the video in degrees
+  Extent = { -80.0, 0.0, 0.0, 40.0 },
+  Description = [[
+    Video that covers a part of the globe. The example video shows the entire Earth, so it
+    is used here only to demonstrate the placement.
+  ]]
+}
+
+
+asset.onInitialize(function()
+  openspace.globebrowsing.addLayer(earthAsset.Earth.Identifier, "ColorLayers", Layer)
+end)
+
+asset.onDeinitialize(function()
+  openspace.globebrowsing.deleteLayer(earthAsset.Earth.Identifier, "ColorLayers", Layer)
+end)
