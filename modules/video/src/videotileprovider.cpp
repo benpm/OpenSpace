@@ -148,6 +148,10 @@ VideoTileProvider::VideoTileProvider(const Dictionary& dictionary)
         _videoPlayer.setTransparentBorder(true);
     }
 
+    // The placement on the globe is only determined by the extent, so the shape of the
+    // pixels that is stored in the video must not have an effect
+    _videoPlayer.setFillTexture(true);
+
     addPropertySubOwner(_videoPlayer);
 }
 

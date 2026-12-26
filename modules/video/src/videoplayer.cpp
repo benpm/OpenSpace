@@ -478,6 +478,12 @@ void VideoPlayer::initializeMpv() {
         setPropertyStringMpv("alpha", "yes");
     }
 
+    // By default, mpv adds bars next to videos with non-square pixels
+    // https://mpv.io/manual/stable/#options-keepaspect
+    if (_shouldFillTexture) {
+        setPropertyStringMpv("keepaspect", "no");
+    }
+
     // Verbose mode for debug purposes
     // setPropertyStringMpv("msg-level", "all=v");
     //mpv_request_log_messages(_mpvHandle, "debug");
@@ -983,6 +989,10 @@ bool VideoPlayer::isInitialized() const {
 
 void VideoPlayer::setTransparentBorder(bool enabled) {
     _hasTransparentBorder = enabled;
+}
+
+void VideoPlayer::setFillTexture(bool enabled) {
+    _shouldFillTexture = enabled;
 }
 
 void VideoPlayer::updateFrameDuration() {
