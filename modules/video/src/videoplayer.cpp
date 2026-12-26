@@ -830,9 +830,16 @@ void VideoPlayer::handleMpvProperties(mpv_event* event) {
             }
             if (global::windowDelegate->isMaster()) {
                 int* videoIsPaused = reinterpret_cast<int*>(prop->data);
-                _playbackState = (*videoIsPaused == 0) ?
-                    PlaybackState::Playing :
-                    PlaybackState::Paused;
+                const bool isAboutToPlay = _playbackState == PlaybackState::Ready ||
+                    _playbackState == PlaybackState::CountingDown;
+                if (*videoIsPaused == 0) {
+                    _playbackState = PlaybackState::Playing;
+                }
+                else if (!isAboutToPlay) {
+                    // The paused state is reported with a delay, for example after the
+                    // initialization. It must not cancel a later request to play
+                    _playbackState = PlaybackState::Paused;
+                }
             }
             break;
         }
