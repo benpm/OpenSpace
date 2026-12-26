@@ -121,6 +121,19 @@ private:
 TileUvTransform uvTransformForExtent(const GeodeticPatch& extent,
     const TileIndex& tileIndex);
 
+/**
+ * Returns the vertical position of the latitude \p lat in an image in a Mercator
+ * projection that exactly covers the \p extent. 0 is the southern edge of the image and 1
+ * is the northern edge.
+ *
+ * \param extent The area that is covered by the image
+ * \param lat The latitude in radians
+ * \return The vertical texture coordinate of the latitude
+ *
+ * \pre The \p extent must have a positive size and must not contain a pole
+ */
+double mercatorTextureCoordinate(const GeodeticPatch& extent, double lat);
+
 } // namespace openspace
 
 #endif // __OPENSPACE_MODULE_GLOBEBROWSING___GEODETICPATCH___H__

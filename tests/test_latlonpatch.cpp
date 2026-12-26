@@ -30,6 +30,7 @@
 #include <modules/globebrowsing/src/tileindex.h>
 #include <openspace/glm.h>
 #include <openspace/util/geodetic.h>
+#include <cmath>
 
 using namespace openspace;
 using Catch::Matchers::WithinAbs;
@@ -131,4 +132,47 @@ TEST_CASE("LatLonPatch: UV transform across the antimeridian", "[latlonpatch]") 
     const TileUvTransform east = uvTransformForExtent(extent, TileIndex(0, 1, 3));
     CHECK_THAT(east.uvOffset.x, WithinAbs(0.5, 1e-6));
     CHECK_THAT(east.uvScale.x, WithinAbs(0.5, 1e-6));
+}
+
+TEST_CASE("LatLonPatch: Mercator texture coordinate", "[latlonpatch]") {
+    // Longitude [-93, -73], latitude [23, 39]
+    const GeodeticPatch extent(
+        glm::radians(31.0),
+        glm::radians(-83.0),
+        glm::radians(8.0),
+        glm::radians(10.0)
+    );
+
+    CHECK_THAT(
+        mercatorTextureCoordinate(extent, extent.minLat()),
+        WithinAbs(0.0, 1e-12)
+    );
+    CHECK_THAT(
+        mercatorTextureCoordinate(extent, extent.maxLat()),
+        WithinAbs(1.0, 1e-12)
+    );
+
+    // Compare against the definition of the Mercator projection
+    auto mercator = [](double lat) { return std::asinh(std::tan(glm::radians(lat))); };
+    for (const double lat : { 25.0, 31.0, 35.0, 38.0 }) {
+        const double expected =
+            (mercator(lat) - mercator(23.0)) / (mercator(39.0) - mercator(23.0));
+        CHECK_THAT(
+            mercatorTextureCoordinate(extent, glm::radians(lat)),
+            WithinAbs(expected, 1e-12)
+        );
+    }
+
+    // North of the equator, the southern half of the area takes up less than half of the
+    // image
+    CHECK(mercatorTextureCoordinate(extent, extent.center().lat) < 0.5);
+}
+
+TEST_CASE("LatLonPatch: Mercator texture coordinate at equator", "[latlonpatch]") {
+    const GeodeticPatch extent(0.0, 0.0, glm::radians(85.0), glm::pi<double>());
+
+    CHECK_THAT(mercatorTextureCoordinate(extent, 0.0), WithinAbs(0.5, 1e-12));
+    const double north = mercatorTextureCoordinate(extent, glm::radians(60.0));
+    const double south = mercatorTextureCoordinate(extent, glm::radians(-60.0));
+    CHECK_THAT(north + south, WithinAbs(1.0, 1e-12));
 }
