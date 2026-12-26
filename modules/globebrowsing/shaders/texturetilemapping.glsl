@@ -212,9 +212,11 @@ vec4 blend#{layerGroup}#{i}(vec4 currentColor, vec4 newColor, float blendFactor)
 #endfor
 #endfor
 
-const int LayerAdjustmentTypeDefault = 0;
-const int LayerAdjustmentTypeChroma = 1;
-const int LayerAdjustmentTypeTransferFunction = 1;
+// These are used in preprocessor conditions, in which constants are not available. The
+// values have to be the same as in `layers::Adjustment::ID`
+#define LayerAdjustmentTypeDefault 0
+#define LayerAdjustmentTypeChroma 1
+#define LayerAdjustmentTypeTransferFunction 2
 
 #for id, layerGroup in layerGroups
 #for i in 0..#{lastLayerIndex#{layerGroup}}

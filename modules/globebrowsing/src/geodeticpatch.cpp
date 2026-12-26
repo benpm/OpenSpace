@@ -47,6 +47,13 @@ namespace {
         angle += center - glm::pi<double>();
         return angle;
     }
+
+    // Returns the vertical distance on a Mercator map between the latitude `south` and
+    // the latitude that is `delta` farther north. This is the difference of the usual
+    // `asinh(tan(lat))`, written so that it does not lose precision for a small `delta`
+    double mercatorDistance(double south, double delta) {
+        return 2.0 * std::atanh(std::sin(delta / 2.0) / std::cos(south + delta / 2.0));
+    }
 } // namespace
 
 namespace openspace {
@@ -278,6 +285,19 @@ TileUvTransform uvTransformForExtent(const GeodeticPatch& extent,
             tileSize.lat / extentSize.lat
         )
     };
+}
+
+double mercatorTextureCoordinate(const GeodeticPatch& extent, double lat) {
+    const double size = extent.size().lat;
+    assert_msg(size > 0.0, "Extent must have a positive size");
+    assert_msg(
+        extent.minLat() > -glm::half_pi<double>() &&
+        extent.maxLat() < glm::half_pi<double>(),
+        "Extent must not contain a pole"
+    );
+
+    const double south = extent.minLat();
+    return mercatorDistance(south, lat - south) / mercatorDistance(south, size);
 }
 
 } // namespace openspace

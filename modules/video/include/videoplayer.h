@@ -81,6 +81,15 @@ public:
      */
     void setTransparentBorder(bool enabled);
 
+    /**
+     * If \p enabled is `true`, the video always fills the entire #frameTexture.
+     * Otherwise, a video with non-square pixels is shown in its intended shape with empty
+     * bars next to it. This has to be called before #initialize.
+     *
+     * \param enabled Whether the video should fill the entire texture
+     */
+    void setFillTexture(bool enabled);
+
     void reload();
     void destroy();
     void update();
@@ -198,6 +207,8 @@ private:
     glm::ivec2 _videoResolution = glm::ivec2(2048, 1024);
     /// If this is `true`, everything outside of the video is transparent
     bool _hasTransparentBorder = false;
+    /// If this is `true`, the shape of the pixels in the video is ignored
+    bool _shouldFillTexture = false;
     /// Default is to loop
     PlaybackMode _playbackMode = PlaybackMode::RealTimeLoop;
 

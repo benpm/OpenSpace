@@ -1,6 +1,7 @@
 -- Part of a Globe
 -- Adds a video as a layer that only covers a part of a globe, in this case an area over
--- the North Atlantic on Earth. The video has to be in an equirectangular projection.
+-- the North Atlantic on Earth. If the map is only a part of the video or is in a Mercator
+-- projection, the video does not have to be edited; see the commented settings below.
 
 local earthAsset = asset.require("scene/solarsystem/planets/earth/globe")
 
@@ -24,6 +25,11 @@ local Layer = {
   Video = video,
   -- The west, south, east, and north edges of the video in degrees
   Extent = { -80.0, 0.0, 0.0, 40.0 },
+  -- The left, top, right, and bottom edges of the map in the video in pixels, to remove a
+  -- title or margins. The `Extent` then describes the edges of this part of the video
+  -- Crop = { 20.0, 40.0, 940.0, 590.0 },
+  -- The projection of the map in the video, which is "Equirectangular" by default
+  -- Projection = "Mercator",
   Description = [[
     Video that covers a part of the globe. The example video shows the entire Earth, so it
     is used here only to demonstrate the placement.
