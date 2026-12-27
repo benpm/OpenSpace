@@ -65,7 +65,8 @@ namespace {
             "west, south, east, and north edges in degrees. If a part of the video is "
             "selected with the 'Crop', these are the edges of that part. Everything "
             "outside of this area is transparent. For an area that crosses the "
-            "antimeridian, use an east value that is larger than 180.",
+            "antimeridian, use an east value that is larger than 180. If this value is "
+            "not specified, the video covers the entire globe.",
         .visibility = Visibility::AdvancedUser,
         .defaults = {
             .value = glm::dvec4(-180.0, -90.0, 180.0, 90.0),
@@ -81,8 +82,10 @@ namespace {
         .name = "Crop",
         .description = "The part of the video that contains the map, given as the left, "
             "top, right, and bottom edges in pixels, measured from the top left corner "
-            "of the video. Everything else in the video, for example a title or a "
-            "margin, is not shown. If all values are 0, the entire video is used.",
+            "of the video. The edges can lie between two pixels. Everything else in the "
+            "video, for example a title or a margin, is not shown. If all values are 0, "
+            "the entire video is used. This value can only be used together with the "
+            "'Extent'.",
         .visibility = Visibility::AdvancedUser,
         .defaults = {
             .value = glm::dvec4(0.0),
@@ -93,8 +96,10 @@ namespace {
     constexpr OptionPropertyInfo ProjectionInfo = {
         .identifier = "Projection",
         .name = "Projection",
-        .description = "The map projection that is used in the video. A video in a "
-            "Mercator projection is converted while it is playing.",
+        .description = "The map projection that is used in the video. If this value is "
+            "not specified, the video has to be in an equirectangular projection. For a "
+            "Mercator projection, the 'Extent' has to be between 85.06 degrees south and "
+            "north. This value can only be used together with the 'Extent'.",
         .visibility = Visibility::AdvancedUser
     };
 
@@ -142,27 +147,14 @@ namespace {
     // Note that, unless playback is mapped to simulation time, the video must be started
     // manually via the user interface.
     struct [[codegen::Dictionary(VideoTileProvider)]] Parameters {
-        // The area of the globe that is covered by the video, given as the west, south,
-        // east, and north edges in degrees. If a `Crop` is specified, these are the edges
-        // of the cropped part. For an area that crosses the antimeridian, use an east
-        // value that is larger than 180. If this value is not specified, the video covers
-        // the entire globe.
         std::optional<glm::dvec4> extent [[codegen::Info(ExtentInfo)]];
 
-        // The part of the video that contains the map, given as the left, top, right, and
-        // bottom edges in pixels, measured from the top left corner of the video. The
-        // edges can lie between two pixels. If this value is not specified, the entire
-        // video is used. This value can only be used together with the `Extent`.
         std::optional<glm::dvec4> crop [[codegen::Info(CropInfo)]];
 
         enum class [[codegen::map(Projection)]] Projection {
             Equirectangular,
             Mercator
         };
-        // The map projection that is used in the video. For a Mercator projection, the
-        // `Extent` has to be between 85.06 degrees south and north. If this value is not
-        // specified, the video has to be in an equirectangular projection. This value can
-        // only be used together with the `Extent`.
         std::optional<Projection> projection [[codegen::Info(ProjectionInfo)]];
     };
 } // namespace
